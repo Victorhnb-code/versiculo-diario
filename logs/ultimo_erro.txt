@@ -1,0 +1,2 @@
+03/12/2026 04:39:40
+RuntimeError: Nenhum modelo de imagem funcionou. Último erro: Error code: 400 - The model 'gpt-image-1-mini' does not exist.
