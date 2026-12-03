@@ -1,0 +1,47 @@
+name: Teste de envio
+
+# Dispara quando o arquivo teste/solicitar.txt muda.
+# O arquivo contém o ID do contato do BotConversa que deve receber o teste.
+# O teste envia na hora e não registra nada (o envio diário segue normal).
+on:
+  push:
+    branches: [main]
+    paths: ["teste/solicitar.txt"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: versiculo-diario
+  cancel-in-progress: false
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar fontes serifadas
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation fonts-dejavu-core
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Gerar e enviar teste
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          BOTCONVERSA_API_KEY: ${{ secrets.BOTCONVERSA_API_KEY }}
+          BOTCONVERSA_SUBSCRIBER_ID: ${{ secrets.BOTCONVERSA_SUBSCRIBER_ID }}
+          OPENAI_IMAGE_MODEL: ${{ vars.OPENAI_IMAGE_MODEL }}
+          OPENAI_IMAGE_QUALITY: ${{ vars.OPENAI_IMAGE_QUALITY }}
+          MENSAGEM_TEXTO: ${{ vars.MENSAGEM_TEXTO }}
+        run: |
+          ID="$(tr -cd '0-9' < teste/solicitar.txt)"
+          if [ -z "$ID" ]; then echo "teste/solicitar.txt sem ID"; exit 1; fi
+          TESTE_SUBSCRIBER_ID="$ID" python enviar_versiculo.py --agora
