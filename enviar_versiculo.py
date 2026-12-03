@@ -13,7 +13,7 @@ Roda no GitHub Actions (ver .github/workflows/versiculo-diario.yml):
   7. Registra o versículo em usados_envio.txt e faz commit.
 
 Se a geração da imagem falhar, envia o versículo só em texto, para o
-contato não ficar sem a mensagem do dia.
+contato não ficar sem a mensagem do dia. O disparo automático só envia imagem e respeita o limite validado antes do gatilho.
 
 Variáveis de ambiente (cadastradas como Secrets do repositório):
   OPENAI_API_KEY             chave da OpenAI
@@ -48,6 +48,8 @@ import core
 REPO_DIR = Path(__file__).resolve().parent
 POSTS_DIR = REPO_DIR / "posts"
 USADOS = REPO_DIR / "usados_envio.txt"
+GATILHO = REPO_DIR / "manual" / "disparar.txt"
+PREFIXO_AUTO = "AUTO_JANELA_ATE="
 BRT = timezone(timedelta(hours=-3))  # Brasil sem horário de verão desde 2019
 API_BASE = "https://backend.botconversa.com.br/api/v1/webhook"
 MODELOS_RESERVA = ["gpt-image-2.5-flare", "gpt-image-1.5", "gpt-image-2"]
@@ -206,10 +208,9 @@ def enviar(tipo: str, valor: str) -> None:
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            log(f"BotConversa respondeu {r.status}: {r.read().decode('utf-8', 'replace')[:300]}")
+            log(f"BotConversa respondeu HTTP {r.status}.")
     except urllib.error.HTTPError as e:
-        detalhe = e.read().decode("utf-8", "replace")[:500]
-        raise RuntimeError(f"BotConversa recusou o envio ({e.code}): {detalhe}") from e
+        raise RuntimeError(f"BotConversa recusou o envio (HTTP {e.code}).") from None
 
 
 def registrar_erro(erro: Exception) -> None:
@@ -239,9 +240,25 @@ def aguardar_horario(agora: datetime) -> None:
 
 
 # ---------------------------------------------------------------------------
+def limite_automatico() -> datetime | None:
+    if env("GITHUB_EVENT_NAME") != "push" or not GATILHO.exists():
+        return None
+    gatilho = GATILHO.read_text(encoding="utf-8").strip()
+    if not gatilho.startswith(PREFIXO_AUTO):
+        return None
+    limite = datetime.fromisoformat(gatilho.removeprefix(PREFIXO_AUTO))
+    if limite.utcoffset() is None:
+        raise ValueError("Limite automático sem fuso horário.")
+    return limite
+
+
 def main() -> None:
     agora = datetime.now(BRT)
     hoje = agora.date()
+    limite = limite_automatico()
+    if limite is not None and (agora >= limite or agora.hour != 7 or agora.minute >= 15):
+        log("Prazo do disparo automático expirado. Nada enviado.")
+        return
     POSTS_DIR.mkdir(exist_ok=True)
     teste = bool(env("TESTE_SUBSCRIBER_ID"))
     if teste:
@@ -262,15 +279,21 @@ def main() -> None:
         url = url_publica(destino)
         aguardar_url(url)
         aguardar_horario(agora)
+        if limite is not None and datetime.now(BRT) >= limite:
+            log("Prazo do disparo automático expirado antes do envio. Nada enviado.")
+            return
         enviar("file", url)
     except Exception as e:
+        if limite is not None:
+            log("O envio automático da imagem não foi concluído. Sem fallback ou nova tentativa.")
+            raise RuntimeError("Disparo automático da imagem não concluído.") from None
         log(f"Imagem indisponível ({e}). Enviando só o texto.")
         registrar_erro(e)
         aguardar_horario(agora)
         enviar("text", f"{verso['texto']}\n\n{verso['referencia']}")
 
     texto_extra = env("MENSAGEM_TEXTO")
-    if texto_extra:
+    if texto_extra and limite is None:
         time.sleep(3)
         enviar("text", texto_extra)
 
