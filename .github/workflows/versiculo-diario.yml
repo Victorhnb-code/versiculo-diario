@@ -15,6 +15,10 @@ on:
         description: "Reenviar mesmo que o de hoje já tenha sido enviado"
         type: boolean
         default: false
+      subscriber_teste:
+        description: "ID do contato para teste (envia só para ele, sem registrar nada)"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -50,6 +54,7 @@ jobs:
           OPENAI_IMAGE_QUALITY: ${{ vars.OPENAI_IMAGE_QUALITY }}
           HORARIO_ENVIO: ${{ vars.HORARIO_ENVIO }}
           MENSAGEM_TEXTO: ${{ vars.MENSAGEM_TEXTO }}
+          TESTE_SUBSCRIBER_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.subscriber_teste || '' }}
         run: |
           ARGS=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then

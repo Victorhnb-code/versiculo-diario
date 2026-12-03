@@ -24,6 +24,8 @@ Opcionais (Variables do repositório):
   OPENAI_IMAGE_QUALITY       low, medium ou high (padrão: medium)
   HORARIO_ENVIO              HH:MM em horário de Brasília (padrão: 07:00)
   MENSAGEM_TEXTO             texto enviado logo depois da imagem (padrão: nenhum)
+Teste manual (Run workflow > "ID do contato para teste"):
+  TESTE_SUBSCRIBER_ID        envia para este contato na hora, sem registrar nada
 """
 
 import base64
@@ -159,7 +161,7 @@ def limpar_imagens_antigas(hoje) -> None:
     limite = hoje - timedelta(days=DIAS_GUARDAR_IMAGENS)
     for arq in POSTS_DIR.glob("*.jpg"):
         try:
-            if datetime.strptime(arq.stem[:10], "%Y-%m-%d").date() < limite:
+            if datetime.strptime(arq.stem.removeprefix("teste_")[:10], "%Y-%m-%d").date() < limite:
                 arq.unlink()
         except ValueError:
             pass
@@ -189,7 +191,7 @@ def aguardar_url(url: str, tentativas: int = 12) -> None:
 # BotConversa
 # ---------------------------------------------------------------------------
 def enviar(tipo: str, valor: str) -> None:
-    sid = env("BOTCONVERSA_SUBSCRIBER_ID", obrigatoria=True)
+    sid = env("TESTE_SUBSCRIBER_ID") or env("BOTCONVERSA_SUBSCRIBER_ID", obrigatoria=True)
     corpo = json.dumps({"type": tipo, "value": valor}).encode("utf-8")
     req = urllib.request.Request(
         f"{API_BASE}/subscriber/{sid}/send_message/",
@@ -209,7 +211,7 @@ def enviar(tipo: str, valor: str) -> None:
 
 
 def aguardar_horario(agora: datetime) -> None:
-    if "--agora" in sys.argv:
+    if "--agora" in sys.argv or env("TESTE_SUBSCRIBER_ID"):
         return
     hh, mm = (int(x) for x in env("HORARIO_ENVIO", "07:00").split(":"))
     alvo = agora.replace(hour=hh, minute=mm, second=0, microsecond=0)
@@ -224,15 +226,19 @@ def main() -> None:
     agora = datetime.now(BRT)
     hoje = agora.date()
     POSTS_DIR.mkdir(exist_ok=True)
+    teste = bool(env("TESTE_SUBSCRIBER_ID"))
+    if teste:
+        log(f"MODO TESTE: envio para o contato {env('TESTE_SUBSCRIBER_ID')}, sem registrar como usado.")
 
-    if any(POSTS_DIR.glob(f"{hoje:%Y-%m-%d}*.enviado")) and "--forcar" not in sys.argv:
+    if not teste and any(POSTS_DIR.glob(f"{hoje:%Y-%m-%d}*.enviado")) and "--forcar" not in sys.argv:
         log("O versículo de hoje já foi enviado. Nada a fazer (use --forcar para reenviar).")
         return
 
     verso, conta = escolher_versiculo(hoje)
     log(f"Versículo: {verso['referencia']}")
 
-    destino = POSTS_DIR / f"{hoje:%Y-%m-%d}_{core.safe_filename(verso['referencia'])}.jpg"
+    prefixo = "teste_" if teste else ""
+    destino = POSTS_DIR / f"{prefixo}{hoje:%Y-%m-%d}_{core.safe_filename(verso['referencia'])}.jpg"
     try:
         montar_imagem(verso, destino)
         publicar(f"Imagem de {hoje:%d/%m/%Y}: {verso['referencia']}")
@@ -249,6 +255,10 @@ def main() -> None:
     if texto_extra:
         time.sleep(3)
         enviar("text", texto_extra)
+
+    if teste:
+        log("Teste concluído (nada foi registrado).")
+        return
 
     if conta:
         with USADOS.open("a", encoding="utf-8") as f:
