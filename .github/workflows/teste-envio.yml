@@ -42,6 +42,6 @@ jobs:
           OPENAI_IMAGE_QUALITY: ${{ vars.OPENAI_IMAGE_QUALITY }}
           MENSAGEM_TEXTO: ${{ vars.MENSAGEM_TEXTO }}
         run: |
-          ID="$(tr -cd '0-9' < teste/solicitar.txt)"
+          ID="$(head -n1 teste/solicitar.txt | tr -cd '0-9')"
           if [ -z "$ID" ]; then echo "teste/solicitar.txt sem ID"; exit 1; fi
           TESTE_SUBSCRIBER_ID="$ID" python enviar_versiculo.py --agora

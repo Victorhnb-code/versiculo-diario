@@ -151,6 +151,8 @@ def publicar(mensagem: str) -> None:
     git("config", "user.name", "versiculo-diario[bot]")
     git("config", "user.email", "versiculo-diario@users.noreply.github.com")
     git("add", "-A", "posts", "usados_envio.txt")
+    if (REPO_DIR / "logs").exists():
+        git("add", "-A", "logs")
     if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=REPO_DIR).returncode == 0:
         return
     git("commit", "-m", mensagem)
@@ -210,6 +212,21 @@ def enviar(tipo: str, valor: str) -> None:
         raise RuntimeError(f"BotConversa recusou o envio ({e.code}): {detalhe}") from e
 
 
+def registrar_erro(erro: Exception) -> None:
+    """Grava o último erro em logs/ultimo_erro.txt (sem chaves) para diagnóstico."""
+    import re
+    texto = re.sub(r"sk-[A-Za-z0-9_\-*]+", "sk-***", str(erro))
+    pasta = REPO_DIR / "logs"
+    pasta.mkdir(exist_ok=True)
+    (pasta / "ultimo_erro.txt").write_text(
+        f"{datetime.now(BRT):%d/%m/%Y %H:%M:%S}\n{type(erro).__name__}: {texto}\n", encoding="utf-8"
+    )
+    try:
+        publicar("Registro de erro da geração de imagem")
+    except Exception as e:
+        log(f"Não foi possível publicar o registro de erro: {e}")
+
+
 def aguardar_horario(agora: datetime) -> None:
     if "--agora" in sys.argv or env("TESTE_SUBSCRIBER_ID"):
         return
@@ -248,6 +265,7 @@ def main() -> None:
         enviar("file", url)
     except Exception as e:
         log(f"Imagem indisponível ({e}). Enviando só o texto.")
+        registrar_erro(e)
         aguardar_horario(agora)
         enviar("text", f"{verso['texto']}\n\n{verso['referencia']}")
 
