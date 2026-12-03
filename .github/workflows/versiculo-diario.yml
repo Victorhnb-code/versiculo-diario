@@ -1,0 +1,59 @@
+name: Versículo diário
+
+on:
+  schedule:
+    # 09:40 UTC = 06:40 em Brasília. O GitHub costuma atrasar alguns minutos;
+    # o script gera a imagem e espera até o HORARIO_ENVIO (padrão 07:00).
+    - cron: "40 9 * * *"
+  workflow_dispatch:
+    inputs:
+      agora:
+        description: "Enviar imediatamente, sem esperar o horário"
+        type: boolean
+        default: true
+      forcar:
+        description: "Reenviar mesmo que o de hoje já tenha sido enviado"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: versiculo-diario
+  cancel-in-progress: false
+
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar fontes serifadas
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation fonts-dejavu-core
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Gerar e enviar
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          BOTCONVERSA_API_KEY: ${{ secrets.BOTCONVERSA_API_KEY }}
+          BOTCONVERSA_SUBSCRIBER_ID: ${{ secrets.BOTCONVERSA_SUBSCRIBER_ID }}
+          OPENAI_IMAGE_MODEL: ${{ vars.OPENAI_IMAGE_MODEL }}
+          OPENAI_IMAGE_QUALITY: ${{ vars.OPENAI_IMAGE_QUALITY }}
+          HORARIO_ENVIO: ${{ vars.HORARIO_ENVIO }}
+          MENSAGEM_TEXTO: ${{ vars.MENSAGEM_TEXTO }}
+        run: |
+          ARGS=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            [ "${{ inputs.agora }}" = "true" ] && ARGS="$ARGS --agora"
+            [ "${{ inputs.forcar }}" = "true" ] && ARGS="$ARGS --forcar"
+          fi
+          python enviar_versiculo.py $ARGS
