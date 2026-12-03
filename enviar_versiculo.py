@@ -20,7 +20,7 @@ Variáveis de ambiente (cadastradas como Secrets do repositório):
   BOTCONVERSA_API_KEY        chave do bloco API em Configurações > Geral > Integrações
   BOTCONVERSA_SUBSCRIBER_ID  id do contato no BotConversa
 Opcionais (Variables do repositório):
-  OPENAI_IMAGE_MODEL         modelo de imagem (padrão: gpt-image-1.5)
+  OPENAI_IMAGE_MODEL         modelo de imagem (padrão: gpt-image-2.5-flare)
   OPENAI_IMAGE_QUALITY       low, medium ou high (padrão: medium)
   HORARIO_ENVIO              HH:MM em horário de Brasília (padrão: 07:00)
   MENSAGEM_TEXTO             texto enviado logo depois da imagem (padrão: nenhum)
@@ -50,7 +50,7 @@ POSTS_DIR = REPO_DIR / "posts"
 USADOS = REPO_DIR / "usados_envio.txt"
 BRT = timezone(timedelta(hours=-3))  # Brasil sem horário de verão desde 2019
 API_BASE = "https://backend.botconversa.com.br/api/v1/webhook"
-MODELOS_RESERVA = ["gpt-image-1.5", "gpt-image-1-mini"]
+MODELOS_RESERVA = ["gpt-image-2.5-flare", "gpt-image-1.5", "gpt-image-2"]
 DIAS_GUARDAR_IMAGENS = 30
 
 
@@ -106,7 +106,7 @@ def gerar_paisagem(prompt: str) -> Image.Image:
     modelos = [env("OPENAI_IMAGE_MODEL", MODELOS_RESERVA[0])]
     modelos += [m for m in MODELOS_RESERVA if m not in modelos]
 
-    ultimo_erro = None
+    erros = []
     for modelo in modelos:
         try:
             log(f"Gerando paisagem com {modelo} ({qualidade})...")
@@ -121,9 +121,9 @@ def gerar_paisagem(prompt: str) -> Image.Image:
                     return Image.open(io.BytesIO(r.read())).convert("RGB")
             raise RuntimeError("a API não retornou imagem")
         except Exception as e:  # tenta o próximo modelo
-            ultimo_erro = e
+            erros.append(f"{modelo}: {e}")
             log(f"Falhou com {modelo}: {e}")
-    raise RuntimeError(f"Nenhum modelo de imagem funcionou. Último erro: {ultimo_erro}")
+    raise RuntimeError("Nenhum modelo de imagem funcionou.\n" + "\n".join(erros))
 
 
 def montar_imagem(verso: dict, destino: Path) -> str:

@@ -35,7 +35,7 @@ Na aba **Variables** da mesma tela:
 | Nome | Padrão | Uso |
 |---|---|---|
 | `HORARIO_ENVIO` | `07:00` | horário de envio (Brasília) |
-| `OPENAI_IMAGE_MODEL` | `gpt-image-1.5` | modelo de imagem |
+| `OPENAI_IMAGE_MODEL` | `gpt-image-2.5-flare` | modelo de imagem |
 | `OPENAI_IMAGE_QUALITY` | `medium` | `low`, `medium` ou `high` |
 | `MENSAGEM_TEXTO` | vazio | texto enviado logo após a imagem |
 
