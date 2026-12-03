@@ -5,6 +5,13 @@ on:
     # 09:40 UTC = 06:40 em Brasília. O GitHub costuma atrasar alguns minutos;
     # o script gera a imagem e espera até o HORARIO_ENVIO (padrão 07:00).
     - cron: "40 9 * * *"
+    # Reservas: o GitHub às vezes descarta disparos agendados. Se o envio do dia
+    # já tiver sido feito, estas execuções terminam sem enviar nada.
+    - cron: "5 10 * * *"
+    - cron: "35 10 * * *"
+  push:
+    branches: [main]
+    paths: ["manual/disparar.txt"]
   workflow_dispatch:
     inputs:
       agora:
@@ -57,6 +64,8 @@ jobs:
           TESTE_SUBSCRIBER_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.subscriber_teste || '' }}
         run: |
           ARGS=""
+          # Disparos de reserva ou manuais por push não esperam o horário.
+          [ "${{ github.event_name }}" = "push" ] && ARGS="$ARGS --agora"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             [ "${{ inputs.agora }}" = "true" ] && ARGS="$ARGS --agora"
             [ "${{ inputs.forcar }}" = "true" ] && ARGS="$ARGS --forcar"

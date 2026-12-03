@@ -1,0 +1,2 @@
+Alterar este arquivo dispara o envio do dia ao contato principal, na hora.
+Se o envio de hoje já tiver sido feito, nada é enviado.
