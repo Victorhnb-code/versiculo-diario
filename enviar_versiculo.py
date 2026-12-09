@@ -256,6 +256,9 @@ def main() -> None:
     agora = datetime.now(BRT)
     hoje = agora.date()
     limite = limite_automatico()
+    if limite is not None and not env("TESTE_SUBSCRIBER_ID"):
+        log("Envio automático ao contato principal cancelado.")
+        return
     if limite is not None and (agora >= limite or agora.hour != 7 or agora.minute >= 15):
         log("Prazo do disparo automático expirado. Nada enviado.")
         return
